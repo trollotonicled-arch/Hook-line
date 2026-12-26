@@ -627,7 +627,8 @@ body.on3d .imm .hype { left: -8%; top: -6%; }
 @media (max-height: 610px) and (max-aspect-ratio: 5/4) {
   .wave-labels { display: none; } .artist { font-size: 15.5px; } .vote, .play { height: 48px; } .play { width: 48px; }
   .lede { font-size: 14px; } .start { height: 50px; } .intro .vibes-h { margin-bottom: 4px; font-size: 14px; } .vibe { padding: 9px 14px; font-size: 14px; }
-  .sec p { font-size: 13px; }
+  .sec p { font-size: 12.8px; line-height: 1.3; } .sec p.opt { display: none; } .sec { padding: 10px 12px; gap: 6px; } .page { gap: 7px; } .col { gap: 7px; } .sec h3 { font-size: 17px; }
+  .brain { height: 64px; padding: 8px 11px; } .dial { width: 84px; } .sheet-head { padding: 6px var(--pad-r) 4px var(--pad-l); } .sheet h2 { font-size: 25px; } .pill { padding: 9px 14px; } .tabs button { height: 44px; }
 }
 @media (min-width: 880px), (min-aspect-ratio: 5/4) and (min-width: 560px) {
   .stage { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
@@ -650,6 +651,15 @@ body.on3d .imm .hype { left: -8%; top: -6%; }
 }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .vote.keep::after, .start::after { display: none; } }
+
+.top { min-width: 0; gap: 10px; } .topr { min-width: 0; flex: 0 1 auto; } .statbtn { min-width: 0; flex: 0 1 auto; } #statTxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .iconbtn { flex: none; }
+.sub { flex-wrap: nowrap; } .sub button, .sub a { min-height: 34px; white-space: nowrap; }
+@media (max-width: 385px) { .statbtn { font-size: 13px; padding-inline: 10px 12px; } .top .mark { font-size: 24px; } .sub { gap: 14px; } .sub button, .sub a { font-size: 13px; } }
+@media (max-width: 340px) { .top .mark { font-size: 21px; } .vote { font-size: 16px; } }
+
+@media (max-height: 610px) and (max-aspect-ratio: 5/4) { .sec p i.opt { display: none; } .movebox { height: 46px; } .field { margin: 0; } .danger { padding: 7px 14px; } }
+@media (min-aspect-ratio: 5/4) and (max-height: 500px) { .sec { padding: 10px 14px; gap: 5px; } .sec p { font-size: 12.8px; line-height: 1.3; } .sec p i.opt { display: none; } .brain { height: 58px !important; padding: 7px 11px; } .brain b { font-size: 25px; } .danger { padding: 7px 14px; } .pill { padding: 9px 14px; } }
+@media (min-aspect-ratio: 5/4) and (max-height: 385px) { .dial { width: 74px; } .score-t strong { font-size: 15px; line-height: 1.15; } .score-t p, .col .brain span { font-size: 12px; } .duelbox p { display: none; } }
 </style>
 </head>
 <body class="booth-shut">
@@ -1564,14 +1574,14 @@ function layout() {
   if (wrap.width > 10 && wrap.height > 10) {
     deckS = Math.max(60, Math.min(wrap.width * 0.685, wrap.height * 0.83, 560)); const L = (wrap.width - deckS * 1.43) / 2;
     $('deckwrap').style.setProperty('--S', `${deckS.toFixed(1)}px`); $('deckwrap').style.setProperty('--L', `${L.toFixed(1)}px`);
-    if (st && started && !immersive) { st.anchor(wrap.left + L + deckS / 2, wrap.top + wrap.height * 0.5 + deckS * 0.015, deckS / 2, land); const t = document.querySelector('.info').getBoundingClientRect().top; st.scrim(t - 34, t + 56, land ? 0 : 0.6); }
+    if (st && started && !immersive) { st.anchor(wrap.left + L + deckS / 2, wrap.top + wrap.height * 0.5 + deckS * 0.015, deckS / 2, land); const t = document.querySelector('.info').getBoundingClientRect().top; st.scrim(t - 34, t + 56, land ? 0 : 0.5); }
   }
   if (immersive) {
     const r = document.querySelector('.imm-stage').getBoundingClientRect();
-    if (r.width > 10) { const D = Math.min(r.width * (land ? 0.62 : 0.76), r.height * (GL.on ? 0.68 : 0.8), 640); document.querySelector('.imm-stage').style.setProperty('--D', `${D.toFixed(1)}px`); if (st) { st.anchor(r.left + r.width / 2, r.top + r.height * 0.55, D / 1.88, land); const t = document.querySelector('.imm-info').getBoundingClientRect().top; st.scrim(t - 40, t + 60, land ? 0 : 0.6); } }
+    if (r.width > 10) { const D = Math.min(r.width * (land ? 0.62 : 0.76), r.height * (GL.on ? 0.68 : 0.8), 640); document.querySelector('.imm-stage').style.setProperty('--D', `${D.toFixed(1)}px`); if (st) { st.anchor(r.left + r.width / 2, r.top + r.height * 0.55, D / 1.88, land); const t = document.querySelector('.imm-info').getBoundingClientRect().top; st.scrim(t - 40, t + 60, land ? 0 : 0.5); } }
   } else if (st && !started) {
-    const r = $('hero').getBoundingClientRect(); let s = Math.max(Math.min(r.width * 0.66, r.height * 0.86), Math.min(W * 0.5, H * 0.24)); if (land) s = Math.min(W * 0.27, H * 0.5);
-    st.anchor(land ? W * 0.25 : W / 2 - s * 0.215, land ? H * 0.46 : r.top + r.height * 0.5, s / 2, false); st.scrim(land ? H * 0.7 : r.top + r.height * 0.72, land ? H : r.top + r.height + 90, land ? 0.35 : 0.72);
+    const r = $('hero').getBoundingClientRect(); let s = Math.min(W * 0.6, Math.max(r.height * 1.1, H * 0.26)); if (land) s = Math.min(W * 0.27, H * 0.5);
+    st.anchor(land ? W * 0.25 : W / 2 - s * 0.215, land ? H * 0.46 : Math.max(r.top + r.height * 0.5, r.top - 14 + s / 2), s / 2, false); st.scrim(land ? H * 0.7 : r.top + r.height + 40, land ? H : r.top + r.height + 230, land ? 0.35 : 0.62);
   }
   if (st) st.resize(W, H, window.devicePixelRatio || 1);
 }
@@ -2200,7 +2210,7 @@ function renderSheet() {
     <div class="field"><label>Hook length</label><div class="seg" id="segLen">${[10, 15, 20, 30].map((v) => `<button data-v="${v}" aria-pressed="${S.hookLen === v}">${v === 30 ? 'Full' : v + 's'}</button>`).join('')}</div></div>
     ${GL.st ? `<div class="field"><label>Graphics</label><div class="seg" id="segGfx">${[['auto', 'Auto'], ['smooth', 'Smooth'], ['balanced', 'Balanced'], ['full', 'Full']].map(([v, l]) => `<button data-v="${v}" aria-pressed="${(S.gfx || 'auto') === v}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="field"><label for="region">Store region</label><select id="region">${REGIONS.map(([c, nm]) => `<option value="${c}"${c === S.country ? ' selected' : ''}>${nm}</option>`).join('')}</select></div></div>
-    <div class="sec grow"><h3>Move your votes</h3><p>${isIOS ? 'On iPhone, Safari and the Home Screen app each keep their own votes. Copy them in one and paste them in the other.' : 'Votes stay in this browser. Copy them here and paste them wherever else you use Hookline.'} Pasting adds to what’s there.</p>
+    <div class="sec grow"><h3>Move your votes</h3><p>${isIOS ? 'On iPhone, Safari and the Home Screen app each keep their own votes. Copy them in one and paste them in the other.' : 'Votes stay in this browser. Copy them here and paste them wherever else you use Hookline.'}<i class="opt" style="font-style:normal"> Pasting adds to what’s there.</i></p>
     <div class="btns"><button class="pill hot" id="copyVotes"${n ? '' : ' disabled'}>Copy my votes</button><button class="pill" id="pasteVotes">Paste votes</button></div><textarea class="movebox" id="moveBox" hidden aria-label="Votes text"></textarea><p id="moveSay" role="status"></p>
     <button class="danger" id="resetBtn" style="margin-top:auto">Forget my taste</button></div>`));
   $('sheetBody').innerHTML = pages.join('');
