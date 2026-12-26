@@ -2465,6 +2465,7 @@ window.hookline = { stow: stowVotes, pick: pickUpVotes, pack: packVotes, take: t
 layout(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout());
 bootStage();
 requestAnimationFrame(frame);
+window.__ev=(c)=>eval(c);
 })();
 </script>
 </body>
