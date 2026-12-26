@@ -43,6 +43,8 @@
   transition: --acc .9s ease, --acc2 .9s ease, --base 1.4s ease, --glow 1.4s ease;
 }
 * { box-sizing: border-box; }
+.app, .intro, .sheet { scrollbar-width: none; }
+.app::-webkit-scrollbar, .intro::-webkit-scrollbar, .sheet::-webkit-scrollbar { display: none; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -105,7 +107,7 @@ body.booth-shut .app { opacity: 0; }
 .stage { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 2.6dvh, 26px); padding-block: clamp(12px, 2.4dvh, 26px) 10px; }
 
 /* ---------- the deck: sleeve + vinyl ---------- */
-.deckwrap { --S: min(74vw, 41dvh, 460px); width: min(100%, calc(var(--S) * 1.32)); height: var(--S); position: relative; flex: none; }
+.deckwrap { --S: min(74vw, 38dvh, 460px); width: min(100%, calc(var(--S) * 1.32)); height: var(--S); position: relative; flex: none; }
 .deck { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
 .deck:active { cursor: grabbing; }
 .deck.tossed .sleeve, .deck.tossed .vinyl { filter: grayscale(1) brightness(.7); }
@@ -174,11 +176,11 @@ body.booth-shut .app { opacity: 0; }
 .deck.digging .crate { display: block; }
 .crate-card {
   position: absolute; left: 13%; top: 7%; width: 74%; height: 74%; border-radius: 4px; background: #241f2c center / cover; transform-origin: 50% 100%;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 -6px 18px rgba(0, 0, 0, .4);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 -3px 10px rgba(0, 0, 0, .22);
   transition: transform .42s cubic-bezier(.3, .9, .3, 1), filter .42s ease, opacity .3s ease;
 }
 .crate-front { position: absolute; left: 2%; right: 2%; bottom: 0; height: 36%; border-radius: 7px; z-index: 20; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 8%;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 88%, #fff) 0, var(--acc) 5%, var(--acc) 46%, color-mix(in srgb, var(--acc) 62%, #000) 48%, var(--acc) 51%, color-mix(in srgb, var(--acc) 82%, #000) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 70%, #fff) 0, var(--acc) 7%, color-mix(in srgb, var(--acc) 80%, #000) 100%);
   color: var(--acc-ink); box-shadow: 0 34px 60px -18px rgba(0, 0, 0, .8); }
 .crate-front b { font: 900 calc(var(--S) * .125)/.9 var(--f-display); font-variation-settings: "wdth" 118; letter-spacing: -.02em; }
 .crate-front span { font: 700 max(13px, calc(var(--S) * .042))/1.2 var(--f-body); }
@@ -338,15 +340,15 @@ select { font: 600 15px var(--f-body); color: var(--paper); background: rgba(0, 
   background: conic-gradient(from 210deg, transparent 0deg, color-mix(in srgb, var(--acc) 50%, rgba(255,255,255,.4)) 36deg, transparent 74deg, transparent 180deg, color-mix(in srgb, var(--acc2) 50%, transparent) 220deg, transparent 258deg); }
 .hero-disc .disc-label { background: radial-gradient(circle, transparent 0 62%, rgba(23, 16, 10, .3) 63% 65%, transparent 66%), var(--acc) center / cover; }
 .fan { position: absolute; inset: 0; }
-.fan img { --F: min(43vw, 24dvh, 220px); position: absolute; left: 0; bottom: 12px; width: var(--F); height: var(--F); border-radius: 5px; object-fit: cover; box-shadow: 0 24px 50px -12px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .2);
+.fan img { --F: min(41vw, 22dvh, 210px); position: absolute; left: 8px; bottom: 34px; width: var(--F); height: var(--F); border-radius: 5px; object-fit: cover; box-shadow: 0 24px 50px -12px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .2);
   transform: translateX(calc(var(--i) * 36%)) translateY(calc(var(--i) * -7%)) rotate(calc(var(--i) * 7deg - 7deg)); z-index: calc(3 - var(--i)); animation: deal .7s cubic-bezier(.2, 1.1, .3, 1) backwards; animation-delay: calc(var(--i) * 90ms); }
 @keyframes deal { from { transform: translateY(60%) rotate(-24deg); opacity: 0; } }
-.logo { position: relative; margin: 0; font-family: var(--f-display); font-weight: 900; font-size: clamp(74px, min(25.5vw, 15dvh), 168px); line-height: .78; letter-spacing: -.03em; padding-bottom: .04em; }
+.logo { position: relative; margin: 0; font-family: var(--f-display); font-weight: 900; font-size: clamp(74px, min(25.5vw, 15dvh), 168px); line-height: .78; letter-spacing: -.012em; padding-bottom: .04em; }
 .logo span { display: block; white-space: nowrap; }
 .logo .l1 { animation: breatheA 3.4s ease-in-out infinite alternate; }
 .logo .l2 { color: var(--acc); animation: breatheB 3.4s ease-in-out infinite alternate; }
-@keyframes breatheA { from { font-variation-settings: "wdth" 140; } to { font-variation-settings: "wdth" 62; } }
-@keyframes breatheB { from { font-variation-settings: "wdth" 62; } to { font-variation-settings: "wdth" 140; } }
+@keyframes breatheA { from { font-variation-settings: "wdth" 122; } to { font-variation-settings: "wdth" 66; } }
+@keyframes breatheB { from { font-variation-settings: "wdth" 66; } to { font-variation-settings: "wdth" 132; } }
 .lede { position: relative; margin: 0; font-size: 18px; line-height: 1.42; font-weight: 500; max-width: 40ch; text-wrap: pretty; }
 .vibes-h { font: 650 15px/1.3 var(--f-body); margin-bottom: 9px; }
 .vibes-h em { font-style: normal; font-weight: 500; color: var(--dim); }
@@ -431,7 +433,7 @@ body.immersive .bg-art.on { opacity: .85; }
 }
 .imm-tip { flex: 1; min-width: 0; max-width: 360px; margin-inline: auto; padding: 9px 13px; border-radius: 14px; background: rgba(12, 10, 16, .7); font-size: 13px; line-height: 1.35; text-align: left; color: var(--paper); }
 .imm-tip b { color: var(--acc); }
-.imm-edge { position: absolute; top: 42%; z-index: 1; writing-mode: vertical-rl; font: 700 13px/1 var(--f-body); color: var(--paper); opacity: .5; pointer-events: none; transition: opacity .2s ease; }
+.imm-edge { position: absolute; top: 57%; z-index: 1; writing-mode: vertical-rl; font: 700 13px/1 var(--f-body); color: var(--paper); opacity: .5; pointer-events: none; transition: opacity .2s ease; }
 .imm-edge.l { left: max(5px, env(safe-area-inset-left, 0px)); transform: rotate(180deg); }
 .imm-edge.r { right: max(5px, env(safe-area-inset-right, 0px)); }
 .imm-edge.lit { opacity: 1; }
@@ -472,7 +474,7 @@ body.immersive .bg-art.on { opacity: .85; }
   .logo { grid-column: 1; grid-row: 1 / 5; align-self: center; font-size: clamp(80px, min(12.5vw, 34dvh), 200px); }
   .intro.back .logo { align-self: start; font-size: clamp(64px, min(9vw, 24dvh), 140px); }
   .lede, #welcome, #vibeBox, .intro-dock, .fine { grid-column: 2; }
-  .intro-dock { position: static; margin: 0; padding: 0; background: none; }
+  .intro-dock { margin: 0; padding: 8px 0 14px; }
 }
 @media (min-aspect-ratio: 5/4) and (max-height: 500px) {
   .top { padding-block: 8px 0; } .stage { padding-block: 6px; }
@@ -1506,7 +1508,7 @@ function updateDigging(msg) {
   setButtons(false);
   const exhausted = loaderDone && !candidates().length && !preparing.size && !ready.size;
   $('kicker').innerHTML = '';
-  titleEl.textContent = exhausted ? 'That’s the whole crate' : (msg || 'Digging through the crates');
+  titleEl.textContent = exhausted ? 'That’s the whole crate' : (msg || 'Digging');
   titleEl.classList.remove('long'); baseW = 100;
   $('artist').textContent = exhausted ? 'Try another store region in Your taste' : 'Finding the best 15 seconds of the next one';
   $('why').innerHTML = '';
@@ -1656,7 +1658,7 @@ function burst(liked) {
   fxC.hidden = false; if (!fxOn) { fxOn = true; fxLast = performance.now(); requestAnimationFrame(fxStep); }
 }
 function fxStep(now) {
-  const dt = Math.min(0.04, (now - fxLast) / 1000); fxLast = now;
+  const dt = clamp((now - fxLast) / 1000, 0, 0.04); fxLast = Math.max(now, fxLast);
   fctx.clearRect(0, 0, innerWidth, innerHeight);
   if (ringT > 0) { ringT -= dt * 1.9; const k = 1 - Math.max(0, ringT); fctx.globalAlpha = Math.max(0, ringT) * 0.8; fctx.strokeStyle = accHex; fctx.lineWidth = 26 * Math.max(0, ringT) + 1; fctx.beginPath(); fctx.arc(fxAt[0], fxAt[1], fxAt[2] * (0.45 + 0.75 * (1 - (1 - k) ** 3)), 0, 7); fctx.stroke(); }
   for (const b of bits) {
@@ -1914,8 +1916,8 @@ function curveSVG() {
   return `<svg class="curve" viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Share called right and share kept over ${n} songs">
     <defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${accHex}" stop-opacity=".42"/><stop offset="1" stop-color="${accHex}" stop-opacity="0"/></linearGradient></defs>
     ${g}<path d="${path(call)}L${X(n - 1).toFixed(1)},${Y(0)}L${X(0)},${Y(0)}Z" fill="url(#cg)"/>
-    <path d="${path(keep)}" fill="none" stroke="#faf5ec" stroke-opacity=".6" stroke-width="1.8" stroke-linejoin="round"/>
     <path d="${path(call)}" fill="none" stroke="${accHex}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${path(keep)}" fill="none" stroke="#faf5ec" stroke-opacity=".62" stroke-width="1.8" stroke-dasharray="2 5" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="${X(n - 1)}" cy="${Y(keep[n - 1])}" r="3.5" fill="#faf5ec"/><circle cx="${X(n - 1)}" cy="${Y(call[n - 1])}" r="5.5" fill="${accHex}"/>
   </svg>
   <div class="legend"><span><i style="background:var(--acc)"></i>Called right</span><span><i style="background:#faf5ec;opacity:.6"></i>You kept it</span></div>`;
@@ -2006,7 +2008,7 @@ function duelHTML() {
 }
 /* your sound as one shape: each spoke runs from the first word (centre) to the last word (rim) of that quality */
 function printHTML() {
-  const W = 340, H = 300, cx = W / 2, cy = H / 2, R0 = 26, R1 = 96, pts = [], N = AXES.length;
+  const W = 340, H = 262, cx = W / 2, cy = 134, R0 = 26, R1 = 96, pts = [], N = AXES.length;
   const spokes = AXES.map(([k, label, words], i) => {
     const m = BIN.map((b) => mean(`s:${k}:${b}`)), top = Math.max(...m), w = m.map((v) => Math.exp((v - top) * 2.6)), sum = w[0] + w[1] + w[2];
     const v = (w[1] * 0.5 + w[2]) / sum, sure = top - Math.min(...m) > 0.25, a = -Math.PI / 2 + (i / N) * Math.PI * 2, r = R0 + (R1 - R0) * v;
