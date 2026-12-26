@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8><meta name=robots content=noindex><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0;background:#222;color:#fff;font:12px monospace;overflow:hidden}canvas{position:absolute;left:0;top:0;width:393px;height:852px}#o{position:absolute;left:400px;top:0;width:480px;white-space:pre-wrap}button{font:12px monospace}</style>
+<canvas id=c></canvas><div id=o></div>
+<script type=module>
+const o=document.getElementById('o');const say=(s)=>{o.textContent+=s+'\n'};
+try{
+const {createStage}=await import('./stage.js?'+Date.now());
+const t0=performance.now();const st=createStage(document.getElementById('c'));say('made '+(performance.now()-t0|0));
+const W=393,H=852;st.resize(W,H,2);st.anchor(196-20,250,133);st.scrim(430,520,.6);
+let mode='intro',imm=false,playing=false,t1=performance.now();const freq=new Uint8Array(512);
+await st.ready();say('ready '+(performance.now()-t0|0)+' '+st.log.join('\n'));st.mode('intro');
+let n=0,f0=performance.now();
+const loop=()=>{requestAnimationFrame(loop);const now=performance.now();for(let i=0;i<512;i++)freq[i]=playing?Math.max(0,235-i*.5-90*Math.abs(Math.sin(now/230+i*.01))*(i<12?1:.5)+40*Math.sin(i*.6+now/90)):0;
+st.frame(now,{freq,playing,immersive:imm,pos:((now-t1)/15000)%1});n++;if(n%10==0){document.title=(n/((now-f0)/1000)).toFixed(1)+'fps '+JSON.stringify(st.info())}};loop();
+const art=async(q)=>{const r=await (await fetch('https://itunes.apple.com/search?term='+encodeURIComponent(q)+'&entity=song&limit=12&country=au')).json();return r.results.map(x=>x.artworkUrl100.replace('100x100bb','600x600bb'))};
+const A=await art('daft punk'),B=await art('tame impala');st.covers(A.concat(B).map(x=>x.replace('600x600','200x200')));
+const wave=Array.from({length:200},(_,i)=>.25+.7*Math.abs(Math.sin(i*.37)*Math.sin(i*.05+.4)));
+let i=0;const song=()=>{const L=A.concat(B);st.palette(['#ffb84a','#5ac8ff','#ff6fa8','#b388ff'][i%4],['#ff5a3c','#8f6bff','#ffd166','#4de1c1'][i%4],['#4a2350','#10314a','#4a1535','#241650'][i%4]);st.song({art:L[(i++*5)%L.length],wave,hs:.25,he:.75,p:.87});playing=true;mode='play';st.mode('play');t1=performance.now()};
+const K={s:song,k(){st.vote(true)},x(){st.vote(false)},d(){st.empty();st.mode('dig')},i(){imm=!imm;st.anchor(imm?196:176,imm?300:250,imm?160:133);st.scrim(imm?560:430,imm?640:520,.6)},n(){st.start();st.mode('play')},g(){st.drag(.5)},h(){st.drag(0)},p(){playing=!playing},b(){st.mode('sheet')},o(){say(JSON.stringify(st.info()))}};
+addEventListener('keydown',e=>K[e.key]&&K[e.key]());say('keys: '+Object.keys(K));say(JSON.stringify(st.info()));
+}catch(e){say('ERR '+(e.stack||e))}
+window.onerror=(m)=>say('ERR '+m);
+</script>
