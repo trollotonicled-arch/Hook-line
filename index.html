@@ -388,7 +388,7 @@ body.immersive .bg-art.on { opacity: .85; }
 }
 .imm.idle { cursor: none; }
 .viz { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.imm-stage { --D: min(76vw, 47dvh, 640px); position: relative; display: grid; place-items: center; min-height: 0; }
+.imm-stage { --D: min(76vw, 45dvh, 640px); position: relative; display: grid; place-items: center; min-height: 0; }
 .pdeck { --S: var(--D); position: relative; width: var(--D); height: var(--D); }
 .pdisc {
   position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
@@ -1463,10 +1463,11 @@ function nearestKeeper(t) {
 }
 
 function fitTitle(el) {
-  el.style.fontSize = ''; el.style.fontVariationSettings = `"wdth" ${Math.min(150, baseW + 14)}`; el.style.overflowWrap = 'normal';
+  el.style.fontSize = ''; el.style.fontVariationSettings = `"wdth" ${Math.min(150, baseW + 20)}`; el.style.overflowWrap = 'normal';
   let px = parseFloat(getComputedStyle(el).fontSize) || 40;
-  for (let i = 0; i < 12 && px > 19 && (el.scrollHeight - el.clientHeight > px * 0.4 || el.scrollWidth > el.clientWidth + 1); i++) { px *= 0.92; el.style.fontSize = `${px.toFixed(1)}px`; }
-  el.style.overflowWrap = ''; el.style.fontVariationSettings = `"wdth" ${baseW}`;
+  for (let i = 0; i < 16 && px > 19 && (el.scrollHeight - el.clientHeight > px * 0.4 || el.scrollWidth > el.clientWidth + 1); i++) { px *= 0.92; el.style.fontSize = `${px.toFixed(1)}px`; }
+  if (el.scrollWidth > el.clientWidth + 1) el.style.overflowWrap = ''; // only a word that can't fit may break
+  el.style.fontVariationSettings = `"wdth" ${baseW}`;
 }
 const fitTitles = () => fitTitle(immersive ? immTitle : titleEl);
 addEventListener('resize', () => fitTitles());
