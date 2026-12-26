@@ -465,6 +465,7 @@ body.immersive .bg-art.on { opacity: .85; }
 @media (min-width: 880px), (min-aspect-ratio: 5/4) and (min-width: 600px) {
   .stage { display: grid; grid-template-columns: auto minmax(0, 520px); justify-content: center; align-items: center; column-gap: clamp(28px, 5vw, 90px); }
   .deckwrap { --S: min(34vw, 60dvh, 540px); width: calc(var(--S) * 1.32); }
+  .toast { max-width: 370px; }
   .info { flex: none; width: 100%; }
   .dock { margin-top: 8px; }
   .intro-in { width: min(100%, 1180px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(28px, 5vw, 80px); align-content: center; grid-template-rows: auto auto auto auto; padding-block: calc(24px + var(--safe-t)) calc(24px + var(--safe-b)); }
@@ -472,9 +473,11 @@ body.immersive .bg-art.on { opacity: .85; }
   .hero-disc { right: auto; left: -14vw; bottom: auto; top: 50%; margin-top: calc(min(74vw, 118dvh, 980px) / -2); width: min(74vw, 118dvh, 980px); }
   .fan img { --F: min(20vw, 38dvh, 280px); left: 3vw; bottom: 8%; }
   .logo { grid-column: 1; grid-row: 1 / 5; align-self: center; font-size: clamp(80px, min(12.5vw, 34dvh), 200px); }
-  .intro.back .logo { align-self: start; font-size: clamp(64px, min(9vw, 24dvh), 140px); }
+  .intro.back .logo { position: absolute; left: var(--pad-l); top: calc(26px + var(--safe-t)); font-size: clamp(64px, min(9vw, 17dvh), 140px); }
+  .intro:not(.back) .hero-disc .disc-label { background: radial-gradient(circle, transparent 0 62%, rgba(255, 178, 36, .55) 63% 65%, transparent 66%), #17131c; }
+  #welcome:empty { display: none; }
   .lede, #welcome, #vibeBox, .intro-dock, .fine { grid-column: 2; }
-  .intro-dock { margin: 0; padding: 8px 0 14px; }
+  .intro-dock { position: static; margin: 0; padding: 0; background: none; }
 }
 @media (min-aspect-ratio: 5/4) and (max-height: 500px) {
   .top { padding-block: 8px 0; } .stage { padding-block: 6px; }
@@ -486,6 +489,10 @@ body.immersive .bg-art.on { opacity: .85; }
   .vote, .play { height: 50px; } .play { width: 50px; } .vote { font-size: 18px; }
   .sub button, .sub a { padding: 7px 0; }
   .start { height: 56px; font-size: 21px; } .lede, .welcome { font-size: 16px; }
+  .intro-in { align-content: start; }
+  .intro:not(.back) .logo { grid-row: 1 / 3; align-self: start; }
+  .intro:not(.back) .intro-dock { grid-column: 1; grid-row: 3 / 5; align-self: end; position: sticky; bottom: calc(10px + var(--safe-b)); }
+  .intro.back .intro-in { align-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .logo .l1, .logo .l2, .disc, .pdisc, .hero-disc .disc, .bg-light, .fan img, .statbtn.bump .dot { animation: none; }
@@ -1455,6 +1462,15 @@ function nearestKeeper(t) {
   return bd < 0.085 ? best : null;
 }
 
+function fitTitle(el) {
+  el.style.fontSize = ''; el.style.fontVariationSettings = `"wdth" ${Math.min(150, baseW + 14)}`; el.style.overflowWrap = 'normal';
+  let px = parseFloat(getComputedStyle(el).fontSize) || 40;
+  for (let i = 0; i < 12 && px > 19 && (el.scrollHeight - el.clientHeight > px * 0.4 || el.scrollWidth > el.clientWidth + 1); i++) { px *= 0.92; el.style.fontSize = `${px.toFixed(1)}px`; }
+  el.style.overflowWrap = ''; el.style.fontVariationSettings = `"wdth" ${baseW}`;
+}
+const fitTitles = () => fitTitle(immersive ? immTitle : titleEl);
+addEventListener('resize', () => fitTitles());
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitTitles());
 function render(t, x) {
   deck.classList.remove('empty', 'digging');
   const art = artAt(t.art, 600);
@@ -1649,7 +1665,7 @@ function burst(liked) {
   if (reduceMotion) return;
   const r = activeDeck().getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), S0 = r.height || 300;
   fxC.width = Math.round(innerWidth * dpr); fxC.height = Math.round(innerHeight * dpr); fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  fxAt = [r.left + S0 / 2, r.top + S0 / 2, S0]; ringT = liked ? 1 : 0;
+  fxAt = [r.left + S0 / 2, r.top + S0 / 2, S0, accHex]; ringT = liked ? 1 : 0;
   const cols = liked ? [accHex, accHex, acc2Hex, '#faf5ec'] : ['#a9b4ca', '#6d7690'];
   for (let i = 0; i < (liked ? 54 : 16); i++) {
     const a = liked ? Math.random() * Math.PI * 2 : Math.PI * (0.15 + Math.random() * 0.7), v = (liked ? 340 + Math.random() * 620 : 60 + Math.random() * 160);
@@ -1657,10 +1673,10 @@ function burst(liked) {
   }
   fxC.hidden = false; if (!fxOn) { fxOn = true; fxLast = performance.now(); requestAnimationFrame(fxStep); }
 }
-function fxStep(now) {
-  const dt = clamp((now - fxLast) / 1000, 0, 0.04); fxLast = Math.max(now, fxLast);
+function fxStep() {
+  const now = performance.now(), dt = clamp((now - fxLast) / 1000, 0, 0.05); fxLast = now;
   fctx.clearRect(0, 0, innerWidth, innerHeight);
-  if (ringT > 0) { ringT -= dt * 1.9; const k = 1 - Math.max(0, ringT); fctx.globalAlpha = Math.max(0, ringT) * 0.8; fctx.strokeStyle = accHex; fctx.lineWidth = 26 * Math.max(0, ringT) + 1; fctx.beginPath(); fctx.arc(fxAt[0], fxAt[1], fxAt[2] * (0.45 + 0.75 * (1 - (1 - k) ** 3)), 0, 7); fctx.stroke(); }
+  if (ringT > 0) { ringT -= dt * 1.9; const k = 1 - Math.max(0, ringT); fctx.globalAlpha = Math.max(0, ringT) * 0.7; fctx.strokeStyle = fxAt[3]; fctx.lineWidth = 18 * Math.max(0, ringT) + 1; fctx.beginPath(); fctx.arc(fxAt[0], fxAt[1], fxAt[2] * (0.45 + 0.75 * (1 - (1 - k) ** 3)), 0, 7); fctx.stroke(); }
   for (const b of bits) {
     b.l -= dt * b.d; b.vx *= 1 - 1.5 * dt; b.vy = b.vy * (1 - 1.1 * dt) + 1150 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.s * dt;
     if (b.l <= 0) continue;
@@ -1783,7 +1799,7 @@ function mirrorImm() {
   $('immKicker').innerHTML = $('kicker').innerHTML;
   immTitle.textContent = titleEl.textContent;
   immTitle.classList.toggle('long', titleEl.classList.contains('long'));
-  immTitle.style.fontVariationSettings = `"wdth" ${baseW}`;
+  fitTitles();
   $('immArtist').textContent = $('artist').textContent;
   $('immHypeNum').textContent = $('hypeNum').textContent;
   const dig = !current || deck.classList.contains('digging');
@@ -1823,7 +1839,7 @@ function exitImm() {
   try { if (wakeLock) wakeLock.release(); } catch {}
   wakeLock = null;
   for (const d of [deck, pdeck]) { d.style.transform = ''; d.style.opacity = ''; }
-  if (current) titleEl.style.fontVariationSettings = `"wdth" ${baseW}`;
+  fitTitles();
 }
 const toggleImm = () => (immersive ? exitImm() : enterImm());
 function onFsChange() {
