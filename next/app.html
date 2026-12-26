@@ -512,15 +512,15 @@ html, body { height: 100%; height: 100dvh; overflow: hidden; overscroll-behavior
 body { position: fixed; inset: 0; width: 100%; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea { -webkit-user-select: text; user-select: text; }
 .gl { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; opacity: 0; transition: opacity .9s ease; pointer-events: none; display: block; }
-body.gl .gl { opacity: 1; }
-body.gl .bg, body.gl .vinyl, body.gl .sleeve > img, body.gl .sheen, body.gl .deck .hype, body.gl .pdisc, body.gl .pdisc-sheen, body.gl .arm, body.gl .viz, body.gl .fx, body.gl .hero-disc, body.gl .fan { display: none !important; }
-body.gl .crate { background: none; box-shadow: none; animation: none; }
-body.gl .crate > :not(.crate-front) { display: none; }
-body.gl .crate-front { background: none; box-shadow: none; border: 0; transform: none; left: -12%; right: -31%; bottom: -13%; height: auto; padding: 0; text-align: center; display: block; }
-body.gl .crate-front b { display: none; }
-body.gl .crate-front span { font: 700 17px/1.35 var(--f-body); color: var(--paper); text-shadow: 0 2px 18px #000; }
-body.gl .sleeve { background: none; box-shadow: none; }
-body.gl .pull { mix-blend-mode: screen; }
+body.on3d .gl { opacity: 1; }
+body.on3d .bg, body.on3d .vinyl, body.on3d .sleeve > img, body.on3d .sheen, body.on3d .deck .hype, body.on3d .pdisc, body.on3d .pdisc-sheen, body.on3d .arm, body.on3d .viz, body.on3d .fx, body.on3d .hero-disc, body.on3d .fan { display: none !important; }
+body.on3d .crate { background: none; box-shadow: none; animation: none; }
+body.on3d .crate > :not(.crate-front) { display: none; }
+body.on3d .crate-front { background: none; box-shadow: none; border: 0; transform: none; left: -12%; right: -31%; bottom: -13%; height: auto; padding: 0; text-align: center; display: block; }
+body.on3d .crate-front b { display: none; }
+body.on3d .crate-front span { font: 700 17px/1.35 var(--f-body); color: var(--paper); text-shadow: 0 2px 18px #000; }
+body.on3d .sleeve { background: none; box-shadow: none; }
+body.on3d .pull { mix-blend-mode: screen; }
 
 .app { position: absolute; inset: 0; height: auto; overflow: hidden; }
 .stage { flex: 1 1 0; min-height: 0; gap: clamp(6px, 1.4dvh, 16px); padding-block: 2px 6px; }
@@ -574,8 +574,8 @@ body.gl .pull { mix-blend-mode: screen; }
 /* full screen */
 .imm-stage { --D: 260px; }
 .pdeck { --S: var(--D); }
-body.gl .pdeck { transform-origin: 50% 50%; }
-body.gl .imm .hype { left: -8%; top: -6%; }
+body.on3d .pdeck { transform-origin: 50% 50%; }
+body.on3d .imm .hype { left: -8%; top: -6%; }
 .imm-title { text-shadow: 0 3px 34px rgba(0, 0, 0, .55); }
 .imm-info .kicker { max-width: 100%; }
 
@@ -1581,17 +1581,17 @@ async function bootStage() {
   try {
     if (!window.WebGL2RenderingContext) return;
     const { createStage } = await import(new URL('next/stub.js?'+Date.now(), document.baseURI).href);
-    const st = createStage($('gl'), { still: reduceMotion, onlost: () => { GL.on = false; document.body.classList.remove('gl'); }, onback: () => { GL.on = true; document.body.classList.add('gl'); } });
+    const st = createStage($('gl'), { still: reduceMotion, onlost: () => { GL.on = false; document.body.classList.remove('on3d'); }, onback: () => { GL.on = true; document.body.classList.add('on3d'); } });
     st.setTier(S.gfx || 'auto'); GL.st = st; layout(); await st.ready();
     st.frame(performance.now(), { playing: false, immersive: false, pos: 0 }); st.frame(performance.now() + 16, { playing: false, immersive: false, pos: 0 });
     if (st.log.length) throw new Error(st.log[0]);
-    GL.on = true; document.body.classList.add('gl'); layout();
+    GL.on = true; document.body.classList.add('on3d'); layout();
     const kept = [...new Set(S.history.filter((h) => h.liked && h.art).map((h) => h.art))].reverse();
     seesaw(kept.slice(0, 24).map((a) => artAt(a, 200)));
     if (!started && kept[0]) st.cover(artAt(kept[0], 600));
     if (current) { stageSong(current); }
     if (document.fonts && document.fonts.load) document.fonts.load('900 100px Anybody').then(() => st.fonts()).catch(() => {});
-  } catch (e) { console.error('3D stage off:', e); GL.on = false; GL.st = null; document.body.classList.remove('gl'); }
+  } catch (e) { console.error('3D stage off:', e); GL.on = false; GL.st = null; document.body.classList.remove('on3d'); }
 }
 function stageSong(t) { if (!GL.st) return; const d = t.an ? t.an.duration : 30; GL.st.song({ art: artAt(t.art, 600), wave: t.an && t.an.wave, hs: t.hook.start / d, he: t.hook.end / d, p: t.p }); }
 let baseW = 100, accHex = '#ffb224', acc2Hex = '#ff5d5d', bgFlip = false;
@@ -1904,7 +1904,7 @@ function frame() {
   if (GL.on) {
     const d = current && current.an ? current.an.duration : 30, playing = A.playing && !A.paused;
     GL.st.mode(!started ? 'intro' : $('sheet').classList.contains('open') ? 'sheet' : deck.classList.contains('digging') ? 'dig' : 'play');
-    try { GL.st.frame(performance.now(), { freq: A.an && !A.el ? freq : null, playing: !!(current && playing), immersive, pos: current ? position() / d : 0 }); } catch (e) { console.error('3D stage stopped:', e); GL.on = false; GL.st = null; document.body.classList.remove('gl'); }
+    try { GL.st.frame(performance.now(), { freq: A.an && !A.el ? freq : null, playing: !!(current && playing), immersive, pos: current ? position() / d : 0 }); } catch (e) { console.error('3D stage stopped:', e); GL.on = false; GL.st = null; document.body.classList.remove('on3d'); }
   }
   if (!reduceMotion && current && (tick2++ & 1) === 0 && (Math.abs(env - lastWd) > 0.035 || env < 0.02)) {
     lastWd = env;
