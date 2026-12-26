@@ -268,7 +268,7 @@ body.booth-shut .app { opacity: 0; }
 .score { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
 .dial { position: relative; width: 148px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--base) 82%, #000) 77%, transparent 78%), conic-gradient(from 0deg, var(--acc2), var(--acc) calc(var(--v) * 1%), rgba(250, 245, 236, .13) 0); }
-.dial b { font: 900 46px/1 var(--f-display); font-variation-settings: "wdth" 74; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.dial b { font: 900 42px/1 var(--f-display); font-variation-settings: "wdth" 74; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .score-t { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .score-t strong { font: 820 21px/1.12 var(--f-display); font-variation-settings: "wdth" 96; letter-spacing: -.01em; text-wrap: balance; }
 .tally { display: flex; gap: 18px; font-size: 14px; color: var(--dim); }
@@ -288,7 +288,7 @@ body.booth-shut .app { opacity: 0; }
 .brain span { font-size: 14px; font-weight: 700; }
 
 .rows { display: flex; flex-direction: column; gap: 12px; }
-.row { display: grid; grid-template-columns: 118px minmax(0, 1fr) 42px; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 550; }
+.row { display: grid; grid-template-columns: 136px minmax(0, 1fr) 38px; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 550; }
 .row .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .meta { font-size: 13.5px; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
 .track { position: relative; height: 14px; border-radius: 7px; background: rgba(0, 0, 0, .3); }
@@ -1952,7 +1952,7 @@ function renderSheet() {
   const h = S.history, n = h.length, kept = h.filter((e) => e.liked);
   const last = h.slice(-10), hit = last.length ? Math.round((100 * last.filter((e) => (e.p >= 0.5) === e.liked).length) / last.length) : 0;
   const say = !n ? 'Vote on a few songs and it starts to learn you' : n < 10 ? 'Still getting to know you' : hit >= 90 ? 'It has you figured out' : hit >= 75 ? 'It knows your taste well' : hit >= 60 ? 'It’s getting the idea' : 'You’re keeping it guessing';
-  let html = `<div class="sec bare score"><div class="dial" style="--v:${hit}"><b>${n ? hit + '%' : '–'}</b></div><div class="score-t"><strong>${say}</strong><p>${n ? `Called right in your last ${last.length} ${last.length === 1 ? 'song' : 'songs'}.` : ''}</p><div class="tally"><span><b>${n}</b>rated</span><span><b>${kept.length}</b>kept</span></div></div></div>`;
+  let html = `<div class="sec bare score"><div class="dial" style="--v:${hit}"><b>${n ? hit + '%' : '–'}</b></div><div class="score-t"><strong>${say}</strong><p>${n ? last.length === 1 ? 'Called right so far, after one song.' : `Called right in your last ${last.length} songs.` : ''}</p><div class="tally"><span><b>${n}</b>rated</span><span><b>${kept.length}</b>kept</span></div></div></div>`;
 
   // learning curve
   let note = '';

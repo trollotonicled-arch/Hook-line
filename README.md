@@ -42,6 +42,10 @@ What to know about these numbers:
 - For the sound measures, both brains were given Spotify's published numbers, because the previews themselves can't be used in a bulk test. The timbre fingerprint hasn't been tested on real votes, so the experts that use it have to earn their say.
 - The result that counts is the one on your own votes, in **Your taste**.
 
+## How it looks
+
+Every colour comes from the cover that's playing: one main colour for the buttons, odds and hook, a second for highlights, and a dark version of both for the room. The bars cut into the record are the song's own waveform, and the lit stretch is the hook. In full screen the tonearm follows the song and the rings answer the kick drum. If your device asks for reduced motion, the movement is left out.
+
 ## Data and credits
 
 - **Songs, previews, artwork:** Apple's iTunes charts and Search API.
