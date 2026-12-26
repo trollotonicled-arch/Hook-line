@@ -2141,10 +2141,10 @@ imm.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') wake
 /* ======================================================================
    Taste sheet
    ====================================================================== */
-function curveSVG() {
+function curveSVG(Wd = 340, Ht = 180) {
   const h = S.history, n = h.length;
   if (n < 4) return '<p>Rate a few more songs and the learning curve shows up here.</p>';
-  const Wd = 340, Ht = 180, L = 38, R = 10, T = 10, B = 24, iw = Wd - L - R, ih = Ht - T - B;
+  const L = 38, R = 10, T = 10, B = 24, iw = Wd - L - R, ih = Ht - T - B;
   const win = 8, keep = [], call = [];
   for (let i = 0; i < n; i++) {
     const s = h.slice(Math.max(0, i - win + 1), i + 1);
@@ -2157,11 +2157,11 @@ function curveSVG() {
   for (const v of [0, 0.5, 1]) g += `<line x1="${L}" x2="${Wd - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(250,245,236,${v === 0.5 ? 0.3 : 0.12})" ${v === 0.5 ? 'stroke-dasharray="3 5"' : ''}/><text x="${L - 7}" y="${Y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
   g += `<text x="${L}" y="${Ht - 3}">Song 1</text><text x="${Wd - R}" y="${Ht - 3}" text-anchor="end">Song ${n}</text>`;
   return `<svg class="curve" viewBox="0 0 ${Wd} ${Ht}" role="img" aria-label="Share called right and share kept over ${n} songs">
-    <defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${accHex}" stop-opacity=".42"/><stop offset="1" stop-color="${accHex}" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--acc)" stop-opacity=".42"/><stop offset="1" style="stop-color:var(--acc)" stop-opacity="0"/></linearGradient></defs>
     ${g}<path d="${path(call)}L${X(n - 1).toFixed(1)},${Y(0)}L${X(0)},${Y(0)}Z" fill="url(#cg)"/>
-    <path d="${path(call)}" fill="none" stroke="${accHex}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${path(call)}" fill="none" style="stroke:var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="${path(keep)}" fill="none" stroke="#faf5ec" stroke-opacity=".62" stroke-width="1.8" stroke-dasharray="2 5" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="${X(n - 1)}" cy="${Y(keep[n - 1])}" r="3.5" fill="#faf5ec"/><circle cx="${X(n - 1)}" cy="${Y(call[n - 1])}" r="5.5" fill="${accHex}"/>
+    <circle cx="${X(n - 1)}" cy="${Y(keep[n - 1])}" r="3.5" fill="#faf5ec"/><circle cx="${X(n - 1)}" cy="${Y(call[n - 1])}" r="5.5" style="fill:var(--acc)"/>
   </svg>
   <div class="legend"><span><i style="background:var(--acc)"></i>Called right</span><span><i style="background:#faf5ec;opacity:.6"></i>You kept it</span></div>`;
 }
@@ -2226,6 +2226,7 @@ function renderSheet() {
     $('sheetBody').addEventListener('scroll', () => { const b = $('sheetBody'), i = Math.round(b.scrollLeft / Math.max(1, b.clientWidth)); if (i !== tabNow && Math.abs(b.scrollLeft / Math.max(1, b.clientWidth) - i) < 0.2) { tabNow = i; markTab(); } }, { passive: true });
   }
   goTab(tabNow, true);
+  const cv = document.querySelector('.curve'); if (cv && cv.clientHeight > 50) { const d = document.createElement('div'); d.innerHTML = curveSVG(cv.clientWidth, cv.clientHeight); cv.replaceWith(d.querySelector('.curve')); }
   wall(); $('wallBack').onclick = () => { wallPage--; wall(); }; $('wallOn').onclick = () => { wallPage++; wall(); };
   wireLoves('Sheet');
   fillRadar();
