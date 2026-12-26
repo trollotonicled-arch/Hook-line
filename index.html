@@ -319,7 +319,7 @@ select { font: 500 13px var(--f-body); color: var(--paper); background: rgba(255
 .nb { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--faint); }
 .loves { display: flex; flex-direction: column; gap: 10px; }
 #lovesBox { margin-bottom: 20px; }
-.loves input { width: 100%; max-width: 420px; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--faint); background: rgba(255, 255, 255, .06); color: var(--paper); font: 500 16px/1.2 inherit; font-family: inherit; }
+.loves input { width: 100%; max-width: 420px; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--faint); background: rgba(255, 255, 255, .06); color: var(--paper); font-family: inherit; font-size: 16px; font-weight: 500; line-height: 1.2; }
 .loves input::placeholder { color: rgba(246, 240, 230, .5); }
 .loves input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .loves-on, .loves-hit, .radar { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -840,7 +840,8 @@ const Mind = (() => {
   ];
   const everything = () => { const sd = seeds(); return { sd: sd.length, votes: sd.concat(S.history.slice(-(800 - sd.length)).map((h) => ({ id: h.id, title: h.title, artist: h.artist, akey: h.akey, genre: h.genre, family: h.family, year: h.year, s: S.feat[h.id] || null, x: S.tim[h.id] || null, liked: h.liked }))) }; };
   const took = (r) => { if (r.leaning !== undefined) M.leaning = r.leaning; };
-  M.refit = async () => { const e = everything(), n = S.history.length; M.rev++; boots++; const r = await call('fit', { votes: e.votes }); M.replay = { p: r.p.slice(e.sd), end: n }; took(r); return r; };
+  M.refit = async () => { const e = everything(); M.rev++; boots++; const r = await call('fit', { votes: e.votes }); keep(e, r); took(r); return r; };
+  const keep = (e, r) => { M.replay = new Map(); e.votes.forEach((v, i) => { if (!v.seed) M.replay.set(v.id, r.p[i]); }); };
   M.known = () => S.history.length + S.vibes.length + S.loves.length;
   async function mapFile() {
     const url = 'taste-map.bin?v=1';
@@ -857,10 +858,10 @@ const Mind = (() => {
     try { await M.refit(); M.on = true; } catch { return; }
     for (let go = 0; go < 2 && !M.mapped; go++) {
       try {
-        const buf = await mapFile(), before = everything(); M.rev++; boots++;
+        const buf = await mapFile(); M.rev++; boots++;
         const r = await call('map', { buf }, [buf]);
-        M.mapped = true; M.artists = r.artists; took(r); void before;
-        const e = everything(); if (r.p.length === e.votes.length) M.replay = { p: r.p.slice(e.sd), end: S.history.length }; else await M.refit();
+        M.mapped = true; M.artists = r.artists; took(r);
+        const e = everything(); if (r.p.length === e.votes.length) keep(e, r); else await M.refit();
       } catch { try { await caches.delete('hookline-map'); } catch {} }
     }
     M.onmap && M.onmap();
@@ -1006,7 +1007,7 @@ async function expandArtist(t) {
    but should like, and fetches a few of their songs into the crate. */
 let scouting = false, sinceScout = 9;
 async function sendScouts() {
-  if (scouting || !Mind.mapped || Mind.known() < 3 || !(S.loves.length || S.history.some((h) => h.liked))) return;
+  if (scouting || !Mind.mapped || (Mind.known() < 3 && !S.loves.length) || !(S.loves.length || S.history.some((h) => h.liked))) return;
   scouting = true; sinceScout = 0;
   try {
     const names = Object.keys(S.scouted), skip = (await Mind.call('find', { names })).filter((i) => i >= 0);
@@ -1176,7 +1177,7 @@ async function shortlist(n) {
   if (Mind.on) {
     await Mind.rate(cands);
     cands = candidates(); if (!cands.length) return [];
-    if (Mind.known() + ready.size + preparing.size + (current ? 1 : 0) < 5 && Mind.mapped) {
+    if (!S.loves.length && Mind.known() + ready.size + preparing.size + (current ? 1 : 0) < 5 && Mind.mapped) {
       try {
         const chosen = [...ready.keys(), ...preparing, ...(current ? [current.id] : [])];
         const ids = await Mind.call('spread', { ids: cands.map((t) => t.id), chosen, count: n }), got = ids.map((id) => pool.get(String(id))).filter(Boolean);
@@ -1282,19 +1283,20 @@ function vote(liked) {
   streak = called ? streak + 1 : 0;
   verdict(liked, called, t);
   if (liked) expandArtist(t);
-  const rethink = () => { // auditions the brain now expects you to toss make room for better ones
-    if (S.history.length < 6 && !Mind.on) return;
-    const odds = (r) => (Mind.on && r.mp !== undefined ? r.mp : predict(featuresOf(r)));
-    const line = [...ready.values()].filter((r) => !r.curveball).sort((a, b) => odds(b) - odds(a));
-    const early = S.history.length < 25; // while it's learning fast, older auditions go stale fast
-    line.forEach((r, i) => { if (ready.size > 1 && (odds(r) < 0.3 || (early && i > 1))) { ready.delete(r.id); r.bytes = null; r.an = null; if (odds(r) < 0.3) r.dropped = true; } });
+  // what was lined up before this vote may no longer be the best there is: swap it out if the crate now holds something clearly better
+  const rethink = async () => {
+    if (!Mind.on) { if (S.history.length >= 6) for (const r of [...ready.values()]) { if (ready.size <= 1) break; if (!r.curveball && predict(featuresOf(r)) < 0.3) { ready.delete(r.id); r.dropped = true; r.bytes = null; } } return; }
+    const rest = candidates(); await Mind.rate(rest);
+    const best = rest.map((q) => (q.z ?? -9) - 0.45 * heard(q)).sort((a, b) => b - a).slice(0, TARGET), line = [...ready.values()].filter((r) => !r.curveball).sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+    line.forEach((r, i) => { if (ready.size > 1 && best.length > i && best[i] - (r.z ?? 0) > 0.6) { ready.delete(r.id); r.bytes = null; r.an = null; } });
+    refill();
   };
   if (++sinceScout >= 2) setTimeout(sendScouts, 900);
   updateStats();
   if ($('sheet').classList.contains('open')) renderSheet();
   stopAudio(0.3);
   setButtons(false);
-  Promise.all([flyOut(liked), Promise.race([thought, sleep(1500)])]).then(() => { rethink(); t.bytes = null; t.buf = null; current = null; busy = false; advance(); });
+  Promise.all([flyOut(liked), Promise.race([thought.then(rethink), sleep(900)])]).then(() => { t.bytes = null; t.buf = null; current = null; busy = false; advance(); });
 }
 
 /* ======================================================================
@@ -1312,7 +1314,7 @@ function decadeLabel(d) { const y = parseInt(d, 10); return y >= 2000 ? `${y}s` 
 function explain(t, x) {
   const n = S.history.length;
   if (t.curveball) return { lead: 'Curveball', chips: [`you haven't heard much ${familyLabel(t.family)}`] };
-  if (t.by === 2 && t.why && Mind.known() >= 3) return explainMind(t);
+  if (t.by === 2 && t.why && (Mind.known() >= 3 || S.loves.length)) return explainMind(t);
   if (n < 3) return { lead: 'Warm-up', chips: [S.vibes.includes(t.family) ? `you picked ${familyLabel(t.family)}` : 'sampling the crates'] };
   const parts = [];
   for (const k in x) {
@@ -1825,9 +1827,9 @@ function renderSheet() {
 /* the two brains on your own votes: each guess was made before the vote was known */
 function duel() {
   const h = S.history, r = Mind.replay; if (!Mind.mapped || !r) return null;
-  const at = r.end - r.p.length; let n = 0, a = 0, b = 0;
-  h.forEach((e, i) => {
-    const was = e.by === 2 ? e.o : e.p, now = e.by === 2 ? e.p : r.p[i - at];
+  let n = 0, a = 0, b = 0;
+  h.forEach((e) => {
+    const was = e.by === 2 ? e.o : e.p, now = e.by === 2 ? e.p : r.get(e.id);
     if (was === undefined || now === undefined) return;
     n++; if ((was >= 0.5) === e.liked) a++; if ((now >= 0.5) === e.liked) b++;
   });
