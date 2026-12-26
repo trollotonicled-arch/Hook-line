@@ -855,7 +855,7 @@ const Mind = (() => {
     try { w = new Worker('brain.js?v=1'); } catch { return; }
     w.onmessage = (e) => { const f = cb.get(e.data.id); cb.delete(e.data.id); if (f) e.data.err ? f[1](new Error(e.data.err)) : f[0](e.data.r); };
     w.onerror = () => { w = null; M.on = M.mapped = false; for (const f of cb.values()) f[1](new Error('brain stopped')); cb.clear(); };
-    try { await M.refit(); M.on = true; } catch { return; }
+    try { await M.refit(); M.on = true; } catch (e) { console.error('brain did not start:', e); return; }
     for (let go = 0; go < 2 && !M.mapped; go++) {
       try {
         const buf = await mapFile(); M.rev++; boots++;
@@ -880,7 +880,7 @@ const Mind = (() => {
     const rev = ++M.rev;
     try { const r = await call('vote', { t: pack(t), liked, first: next.map((q) => pack(q)) }); next.forEach((q, i) => { q.sent = boots; put(q, r.first[i], rev, true); }); took(r); } catch {}
   };
-  M.booted = boot();
+  M.booted = Promise.resolve().then(boot); // after the rest of the page's code exists
   return M;
 })();
 
