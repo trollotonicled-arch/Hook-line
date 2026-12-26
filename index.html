@@ -473,7 +473,7 @@ body.immersive .bg-art.on { opacity: .85; }
   .hero-disc { right: auto; left: -14vw; bottom: auto; top: 50%; margin-top: calc(min(74vw, 118dvh, 980px) / -2); width: min(74vw, 118dvh, 980px); }
   .fan img { --F: min(20vw, 38dvh, 280px); left: 3vw; bottom: 8%; }
   .logo { grid-column: 1; grid-row: 1 / 5; align-self: center; font-size: clamp(80px, min(12.5vw, 34dvh), 200px); }
-  .intro.back .logo { position: absolute; left: var(--pad-l); top: calc(26px + var(--safe-t)); font-size: clamp(64px, min(9vw, 17dvh), 140px); }
+  .intro.back .logo { grid-area: auto; position: absolute; left: var(--pad-l); top: calc(26px + var(--safe-t)); font-size: clamp(64px, min(9vw, 17dvh), 140px); }
   .intro:not(.back) .hero-disc .disc-label { background: radial-gradient(circle, transparent 0 62%, rgba(255, 178, 36, .55) 63% 65%, transparent 66%), #17131c; }
   #welcome:empty { display: none; }
   .lede, #welcome, #vibeBox, .intro-dock, .fine { grid-column: 2; }
