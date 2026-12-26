@@ -316,6 +316,18 @@ select { font: 500 13px var(--f-body); color: var(--paper); background: rgba(255
 .fine { font: 500 10px/1.6 var(--f-mono); letter-spacing: .05em; text-transform: uppercase; color: rgba(246, 240, 230, .42); }
 .welcome { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--faint); background: rgba(255, 255, 255, .04); font-size: 14.5px; }
 .welcome b { color: var(--acc); }
+.nb { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--faint); }
+.loves { display: flex; flex-direction: column; gap: 10px; }
+#lovesBox { margin-bottom: 20px; }
+.loves input { width: 100%; max-width: 420px; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--faint); background: rgba(255, 255, 255, .06); color: var(--paper); font: 500 16px/1.2 inherit; font-family: inherit; }
+.loves input::placeholder { color: rgba(246, 240, 230, .5); }
+.loves input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.loves-on, .loves-hit, .radar { display: flex; flex-wrap: wrap; gap: 8px; }
+.loves-on:empty, .loves-hit:empty { display: none; }
+.loves .none { font-size: 13px; color: var(--dim); }
+.radar .chip { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--faint); background: rgba(255, 255, 255, .05); font-size: 13px; }
+.track.duel::before, .track.duel::after { display: none; }
+.track.duel .bar { left: 0; right: auto; background: var(--acc); }
 
 /* ---------- full screen: the record becomes a picture disc ---------- */
 body.immersive .app { visibility: hidden; }
@@ -514,10 +526,12 @@ body.immersive .bg-art.on { opacity: .78; }
   <div class="intro-in">
     <div class="eyebrow">A listening booth that learns your ear</div>
     <h1 class="logo" aria-label="Hookline"><span class="l1">Hook</span><span class="l2">line</span></h1>
-    <p class="lede">It plays the best 15 seconds of a song from Apple Music. You keep it or toss it. Every vote retrains a small taste model right here in your browser, so the picks get sharper the longer you play.</p>
+    <p class="lede">It plays the best 15 seconds of a song from Apple Music. You keep it or toss it. Its brain knows what about 330,000 listeners play together, and learns where you fit with every vote.</p>
     <div id="welcome"></div>
     <div id="vibeBox">
-      <div class="vibes-h">Point it somewhere to start (optional)</div>
+      <div class="vibes-h">Name a few artists you love (optional)</div>
+      <div id="lovesBox"></div>
+      <div class="vibes-h">Or point it somewhere (optional)</div>
       <div class="vibes" id="vibes"></div>
     </div>
     <div class="go">
@@ -525,7 +539,7 @@ body.immersive .bg-art.on { opacity: .78; }
       <button class="textbtn" id="fsStartBtn">Start in full screen</button>
       <button class="textbtn" id="freshBtn" hidden>Start over</button>
     </div>
-    <div class="fine">Previews and charts from Apple Music · Your taste model stays in this browser · Keys: ← toss · → keep · space pause · F full screen</div>
+    <div class="fine">Previews and charts from Apple Music · Your votes stay in this browser · Keys: ← toss · → keep · space pause · F full screen</div>
   </div>
 </div>
 
@@ -558,6 +572,11 @@ function analyze(input, sr) {
       }
     }
   }
+  // mel bands for the timbre fingerprint (what the voices and instruments sound like, whatever the volume)
+  const MB = 24, melOf = (f) => 2595 * Math.log10(1 + f / 700), mel0 = melOf(60), mel1 = melOf(Math.min(9000, fs / 2)), mW = [];
+  for (let b = 1; b < half; b++) { const p = ((melOf((b * fs) / N) - mel0) / (mel1 - mel0)) * (MB + 1); mW.push(p); }
+  const melE = new Float32Array(MB + 2), cc = new Float32Array(9), ccS = new Float64Array(9), ccQ = new Float64Array(9), chroma = new Float64Array(12); let ccN = 0, flat = 0;
+  const pcOf = new Int8Array(half).fill(-1); for (let b = 1; b < half; b++) { const f = (b * fs) / N; if (f > 180 && f < 2000) pcOf[b] = ((Math.round(12 * Math.log2(f / 440)) % 12) + 12) % 12; }
   const rms = new Float32Array(frames), cent = new Float32Array(frames), low = new Float32Array(frames), flux = new Float32Array(frames);
   let prev = new Float32Array(half), cur = new Float32Array(half);
   const binHz = fs / N, lowBin = Math.max(1, Math.round(150 / binHz));
@@ -566,14 +585,19 @@ function analyze(input, sr) {
     for (let i = 0; i < N; i++) { const v = x[o + i] || 0; e += v * v; re[rev[i]] = v * win[i]; im[rev[i]] = 0; }
     rms[f] = Math.sqrt(e / N);
     fft();
-    let mag = 0, ws = 0, lo = 0, tot = 0, fl = 0;
+    let mag = 0, ws = 0, lo = 0, tot = 0, fl = 0, lg = 0; melE.fill(1e-7);
     for (let b = 1; b < half; b++) {
       const m = Math.hypot(re[b], im[b]), p = m * m;
       mag += m; ws += m * b * binHz; tot += p; if (b <= lowBin) lo += p;
+      const mp0 = mW[b - 1]; if (mp0 > 0 && mp0 < MB + 1) { const q = mp0 | 0, r = mp0 - q; melE[q] += p * (1 - r); melE[q + 1] += p * r; } lg += Math.log(p + 1e-9); if (pcOf[b] >= 0) chroma[pcOf[b]] += m;
       const lm = Math.log1p(100 * m); cur[b] = lm; const d = lm - prev[b]; if (d > 0) fl += d;
     }
     cent[f] = mag > 1e-9 ? ws / mag : 0; low[f] = tot > 1e-12 ? lo / tot : 0; flux[f] = f ? fl : 0;
     const t = prev; prev = cur; cur = t;
+    if (rms[f] > 0.004) {
+      for (let k = 1; k <= 8; k++) { let v = 0; for (let q = 1; q <= MB; q++) v += Math.log(melE[q]) * Math.cos((Math.PI * k * (q - 0.5)) / MB); v /= MB; ccS[k] += v; ccQ[k] += v * v; }
+      flat += Math.exp(lg / (half - 1)) / (tot / (half - 1) + 1e-9); ccN++;
+    }
   }
   // onset strength = flux above its local mean
   const W = Math.round(0.4 / hop), pre = new Float64Array(frames + 1), onset = new Float32Array(frames);
@@ -612,6 +636,17 @@ function analyze(input, sr) {
   for (let i = a0; i < a1; i++) { const w = rms[i] * rms[i]; mp += w; cs += cent[i] * w; ls += low[i] * w; cw += w; }
   const loud = 10 * Math.log10(mp / (a1 - a0) + 1e-12), punch = pct(0.95) - pct(0.5);
   const brightness = cw ? cs / cw : 0, bass = cw ? ls / cw : 0;
+  // twelve numbers: eight for timbre, two for how much it moves, one for noisiness, one for major against minor
+  const timbre = [];
+  if (ccN > 20) {
+    for (let k = 1; k <= 8; k++) timbre.push(ccS[k] / ccN);
+    for (let k = 1; k <= 2; k++) timbre.push(Math.sqrt(Math.max(0, ccQ[k] / ccN - (ccS[k] / ccN) ** 2)));
+    timbre.push(Math.log10(flat / ccN + 1e-6));
+    const maj = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], min = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+    const corr = (pr, r) => { let mx = 0, my = 0; for (let i = 0; i < 12; i++) { mx += chroma[i]; my += pr[i]; } mx /= 12; my /= 12; let xy = 0, xx = 0, yy = 0; for (let i = 0; i < 12; i++) { const u = chroma[(i + r) % 12] - mx, v = pr[i] - my; xy += u * v; xx += u * u; yy += v * v; } return xy / (Math.sqrt(xx * yy) || 1); };
+    let bM = -1, bm = -1; for (let r = 0; r < 12; r++) { bM = Math.max(bM, corr(maj, r)); bm = Math.max(bm, corr(min, r)); }
+    timbre.push(bM - bm);
+  }
   // per-frame hook score: loud + rhythmically dense + bass-forward, relative to this clip
   const zf = (arr) => { let m = 0, s = 0; for (let i = a0; i < a1; i++) m += arr[i]; m /= a1 - a0; for (let i = a0; i < a1; i++) s += (arr[i] - m) ** 2; s = Math.sqrt(s / (a1 - a0)) || 1; return (i) => (arr[i] - m) / s; };
   const smooth = (arr, r) => { const out = new Float32Array(arr.length), p = new Float64Array(arr.length + 1); for (let i = 0; i < arr.length; i++) p[i + 1] = p[i] + arr[i]; for (let i = 0; i < arr.length; i++) { const a = Math.max(0, i - r), b = Math.min(arr.length, i + r + 1); out[i] = (p[b] - p[a]) / (b - a); } return out; };
@@ -621,7 +656,7 @@ function analyze(input, sr) {
   const bars = 120, wave = new Array(bars); let wmax = 1e-9;
   for (let b = 0; b < bars; b++) { const s = Math.floor((b * frames) / bars), e = Math.max(s + 1, Math.floor(((b + 1) * frames) / bars)); let m = 0; for (let i = s; i < e; i++) m = Math.max(m, rms[i]); wave[b] = m; wmax = Math.max(wmax, m); }
   for (let b = 0; b < bars; b++) wave[b] = +Math.pow(wave[b] / wmax, 0.7).toFixed(3);
-  return { duration: dur, raw: { loud, tempo, brightness, bass, punch, pulse, busyness }, score, scoreRate: rate, onsets: peaks.map((i) => +(i * hop).toFixed(3)), wave };
+  return { duration: dur, timbre: timbre.map((v) => +v.toFixed(3)), raw: { loud, tempo, brightness, bass, punch, pulse, busyness }, score, scoreRate: rate, onsets: peaks.map((i) => +(i * hop).toFixed(3)), wave };
 }
 
 /* Pick the best `len` seconds; snap the start onto a nearby transient so it lands on a hit */
@@ -725,11 +760,14 @@ const REGIONS = [['au', 'Australia'], ['nz', 'New Zealand'], ['us', 'United Stat
    Saved state
    ====================================================================== */
 const KEY = 'hookline.v1';
-const S = Object.assign({ country: 'au', hookLen: 15, vibes: [], m: {}, q: {}, history: [], seen: {}, feat: {}, expanded: {} }, LS.get(KEY, {}) || {});
-function save() { S.history = S.history.slice(-800); LS.set(KEY, S); }
+const S = Object.assign({ country: 'au', hookLen: 15, vibes: [], m: {}, q: {}, history: [], seen: {}, feat: {}, expanded: {}, tim: {}, loves: [], scouted: {} }, LS.get(KEY, {}) || {});
+function save() { S.history = S.history.slice(-1200); LS.set(KEY, S); }
 
 /* ======================================================================
-   Taste model: Bayesian logistic regression, diagonal Gaussian posterior.
+   The first brain, kept running in the background: Bayesian logistic
+   regression, diagonal Gaussian posterior. It makes a silent guess on every
+   song so the two can be compared on your own votes, it takes over if the new
+   brain can't load, and it means going back to the old version loses nothing.
    Each feature weight has a mean (m) and precision (q). Picks use Thompson
    sampling (draw weights from the posterior, take the best song), which
    explores where the model is unsure and exploits where it is confident.
@@ -784,6 +822,66 @@ function learn(x, liked) {
   const p = sig(a2);
   for (const k in x) S.q[k] = +(prec(k) + x[k] * x[k] * p * (1 - p)).toFixed(4);
 }
+
+/* ======================================================================
+   The brain (brain.js, in a worker). See that file for how it thinks.
+   ====================================================================== */
+const VIBE_GENRE = { pop: 'Pop', rock: 'Rock', indie: 'Alternative', hiphop: 'Hip-Hop/Rap', rnb: 'R&B/Soul', electronic: 'Electronic', heavy: 'Metal', folk: 'Country', jazz: 'Jazz', global: 'Latin', score: 'Soundtrack' };
+const Mind = (() => {
+  let w = null, seq = 0, boots = 0;
+  const cb = new Map();
+  const M = { on: false, mapped: false, artists: 0, rev: 1, replay: null, leaning: null, booted: null };
+  const call = (op, a = {}, move = []) => new Promise((res, rej) => { if (!w) return rej(new Error('no brain')); const id = ++seq; cb.set(id, [res, rej]); w.postMessage({ id, op, a }, move); });
+  M.call = call;
+  const pack = (t, bare) => (bare ? { id: t.id, bare: true } : { id: t.id, title: t.title, artist: t.artist, akey: t.akey, genre: t.genre, family: t.family, year: t.year, s: t.audio ? AX.map((k) => t.audio[k]) : S.feat[t.id] || null, x: t.an && t.an.timbre && t.an.timbre.length ? t.an.timbre : S.tim[t.id] || null });
+  const seeds = () => [
+    ...S.vibes.map((f) => ({ id: 'vibe:' + f, title: '', artist: '', akey: 'vibe:' + f, genre: VIBE_GENRE[f], family: f, year: 0, seed: true, liked: true })),
+    ...S.loves.map((n) => ({ id: 'love:' + n, title: '', artist: n, akey: artistKey(n), genre: '', family: '', year: 0, seed: true, liked: true })),
+  ];
+  const everything = () => { const sd = seeds(); return { sd: sd.length, votes: sd.concat(S.history.slice(-(800 - sd.length)).map((h) => ({ id: h.id, title: h.title, artist: h.artist, akey: h.akey, genre: h.genre, family: h.family, year: h.year, s: S.feat[h.id] || null, x: S.tim[h.id] || null, liked: h.liked }))) }; };
+  const took = (r) => { if (r.leaning !== undefined) M.leaning = r.leaning; };
+  M.refit = async () => { const e = everything(), n = S.history.length; M.rev++; boots++; const r = await call('fit', { votes: e.votes }); M.replay = { p: r.p.slice(e.sd), end: n }; took(r); return r; };
+  M.known = () => S.history.length + S.vibes.length + S.loves.length;
+  async function mapFile() {
+    const url = 'taste-map.bin?v=1';
+    try {
+      const c = await caches.open('hookline-map'); let r = await c.match(url);
+      if (!r) { r = await fetch(url); if (!r.ok) throw new Error('map ' + r.status); for (const k of await c.keys()) await c.delete(k); await c.put(url, r.clone()); }
+      return await r.arrayBuffer();
+    } catch { const r = await fetch(url); if (!r.ok) throw new Error('map ' + r.status); return r.arrayBuffer(); }
+  }
+  async function boot() {
+    try { w = new Worker('brain.js?v=1'); } catch { return; }
+    w.onmessage = (e) => { const f = cb.get(e.data.id); cb.delete(e.data.id); if (f) e.data.err ? f[1](new Error(e.data.err)) : f[0](e.data.r); };
+    w.onerror = () => { w = null; M.on = M.mapped = false; for (const f of cb.values()) f[1](new Error('brain stopped')); cb.clear(); };
+    try { await M.refit(); M.on = true; } catch { return; }
+    for (let go = 0; go < 2 && !M.mapped; go++) {
+      try {
+        const buf = await mapFile(), before = everything(); M.rev++; boots++;
+        const r = await call('map', { buf }, [buf]);
+        M.mapped = true; M.artists = r.artists; took(r); void before;
+        const e = everything(); if (r.p.length === e.votes.length) M.replay = { p: r.p.slice(e.sd), end: S.history.length }; else await M.refit();
+      } catch { try { await caches.delete('hookline-map'); } catch {} }
+    }
+    M.onmap && M.onmap();
+  }
+  /* put fresh odds on these songs; detail adds the reasons and how sure it is */
+  M.rate = async (list, detail) => {
+    if (!M.on) return;
+    const rev = M.rev, bt = boots, need = list.filter((t) => t.rev !== rev || (detail && t.deep !== rev));
+    if (!need.length) return;
+    let r; try { r = await call('score', { detail, list: need.map((t) => pack(t, !detail && t.sent === bt)) }); } catch { return; }
+    need.forEach((t, i) => { const q = r[i]; if (!q) { t.sent = 0; return; } t.sent = bt; put(t, q, rev, detail); });
+  };
+  function put(t, q, rev, detail) { if (t.rev > rev || (!detail && t.deep === rev)) return; t.z = q.z; t.mp = q.p; t.rev = rev; if (detail) { t.sd = q.sd; t.why = q.why; t.deep = rev; } }
+  M.vote = async (t, liked, next) => {
+    if (!M.on) return;
+    const rev = ++M.rev;
+    try { const r = await call('vote', { t: pack(t), liked, first: next.map((q) => pack(q)) }); next.forEach((q, i) => { q.sent = boots; put(q, r.first[i], rev, true); }); took(r); } catch {}
+  };
+  M.booted = boot();
+  return M;
+})();
 
 /* ======================================================================
    Catalogue: Apple's genre charts + "more from artists you keep"
@@ -902,6 +1000,28 @@ async function expandArtist(t) {
     const d = await netJSON(`https://itunes.apple.com/search?term=${encodeURIComponent(name)}&entity=song&attribute=artistTerm&limit=30&country=${S.country}`);
     addTracks((d.results || []).map(fromSearch).filter(Boolean), 'artist');
   } catch { delete S.expanded[t.akey]; }
+}
+
+/* Scouts: every couple of votes the brain searches its whole map for artists you haven't met
+   but should like, and fetches a few of their songs into the crate. */
+let scouting = false, sinceScout = 9;
+async function sendScouts() {
+  if (scouting || !Mind.mapped || Mind.known() < 3 || !(S.loves.length || S.history.some((h) => h.liked))) return;
+  scouting = true; sinceScout = 0;
+  try {
+    const names = Object.keys(S.scouted), skip = (await Mind.call('find', { names })).filter((i) => i >= 0);
+    const picks = await Mind.call('scouts', { count: 3, skip, minPop: 95 });
+    for (const a of picks) {
+      try {
+        const d = await netJSON(`https://itunes.apple.com/search?term=${encodeURIComponent(a.name)}&entity=song&attribute=artistTerm&limit=15&country=${S.country}`);
+        S.scouted[a.name] = 1;
+        const list = (d.results || []).map(fromSearch).filter(Boolean), at = await Mind.call('find', { names: list.map((t) => t.artist) });
+        addTracks(list.filter((_, i) => at[i] === a.i).slice(0, 5), 'scout');
+      } catch {}
+    }
+    save();
+  } catch {} finally { scouting = false; }
+  refill();
 }
 
 /* ======================================================================
@@ -1025,6 +1145,7 @@ async function prepare(t) {
         t.bytes = ab;
       }
     }
+    await Mind.rate([t], true);
     ready.set(t.id, t);
     prepFails = 0;
   } catch { t.bad = true; prepFails++; }
@@ -1044,23 +1165,39 @@ function candidates() {
   }
   return out;
 }
-function shortlist(n) {
-  const cands = candidates();
+const mapReady = Promise.race([Mind.booted, sleep(9000)]);
+const heard = (t) => { let n = 0; for (const h of S.history.slice(-60)) if (h.akey === t.akey) n++; return n; };
+/* the brain's appetite for a song: how much it expects you'll like it, minus a little for artists you keep hearing */
+const pull = (t) => (t.z ?? 0) - 0.45 * heard(t) + 0.1 * randn();
+async function shortlist(n) {
+  await mapReady; // the first pick is worth waiting a moment for
+  let cands = candidates();
   if (!cands.length) return [];
+  if (Mind.on) {
+    await Mind.rate(cands);
+    cands = candidates(); if (!cands.length) return [];
+    if (Mind.known() + ready.size + preparing.size + (current ? 1 : 0) < 5 && Mind.mapped) {
+      try {
+        const chosen = [...ready.keys(), ...preparing, ...(current ? [current.id] : [])];
+        const ids = await Mind.call('spread', { ids: cands.map((t) => t.id), chosen, count: n }), got = ids.map((id) => pool.get(String(id))).filter(Boolean);
+        if (got.length) return got;
+      } catch {}
+    }
+  }
   const w = sampler();
   const last = current || S.history[S.history.length - 1];
   const scored = cands.map((t) => {
-    let s = marginWith(featuresOf(t, false), w);
-    if (last && t.family === last.family) s -= 0.05; // a nudge toward variety
+    let s = Mind.on ? pull(t) : marginWith(featuresOf(t, false), w);
+    if (last && t.family === last.family) s -= Mind.on ? 0.15 : 0.05; // a nudge toward variety
     return [s, t];
   }).sort((a, b) => b[0] - a[0]);
   const out = [];
   for (const [, t] of scored) { if (out.length >= n) break; if (!out.some((o) => o.akey === t.akey)) out.push(t); }
   // Curveball: now and then, deliberately audition a family you've barely heard
-  // (at most one every 6 picks; never re-pitch a family you've already turned down)
+  // (at most one every 9 picks; never re-pitch a family you've already turned down)
   const queued = [...ready.values(), ...[...preparing].map((id) => pool.get(id)), current].some((t) => t && t.curveball);
   let lastCb = -99; for (let i = S.history.length - 1; i >= 0; i--) if (S.history[i].cb) { lastCb = i; break; }
-  if (S.history.length >= 6 && S.history.length - lastCb >= 6 && !queued && Math.random() < 0.35) {
+  if (S.history.length >= 9 && S.history.length - lastCb >= 9 && !queued && Math.random() < 0.35) {
     const plays = {}; for (const h of S.history) plays[h.family] = (plays[h.family] || 0) + 1;
     const fams = [...new Set(cands.map((t) => t.family))].filter((f) => { const p = plays[f] || 0, m = mean('f:' + f); return (p === 0 && m > -0.6) || (p <= 2 && m > 0); });
     if (fams.length) {
@@ -1076,14 +1213,15 @@ async function refill() {
   refilling = true;
   try {
     for (let guard = 0; guard < 8 && ready.size + preparing.size < TARGET; guard++) {
-      const picks = shortlist(Math.min(2, TARGET - ready.size - preparing.size));
+      const picks = await shortlist(Math.min(2, TARGET - ready.size - preparing.size));
       if (!picks.length) break;
       await Promise.all(picks.map(prepare));
       if (waiting && ready.size) break;
     }
     while (ready.size > 7) { // drop the auditions the model now likes least
       let worst = null, ws = 1e9;
-      for (const t of ready.values()) { const s = predict(featuresOf(t)); if (s < ws) { ws = s; worst = t; } }
+      for (const t of ready.values()) { const s = Mind.on && t.mp !== undefined ? t.mp : predict(featuresOf(t)); if (s < ws && !t.curveball) { ws = s; worst = t; } }
+      if (!worst) break;
       ready.delete(worst.id); worst.bytes = null;
     }
   } finally { refilling = false; }
@@ -1098,7 +1236,7 @@ function chooseNext() {
   const w = sampler();
   let best = null, bs = -1e9;
   for (const t of ready.values()) {
-    let s = marginWith(featuresOf(t), w);
+    let s = Mind.on && t.z !== undefined ? pull(t) : marginWith(featuresOf(t), w);
     if (recentArtist(t)) s -= 2;
     if (s > bs) { bs = s; best = t; }
   }
@@ -1116,7 +1254,9 @@ function advance() {
   ready.delete(t.id);
   current = t;
   const x = featuresOf(t);
-  t.p = predict(x);
+  t.old = predict(x);                                     // the first brain's silent guess
+  t.p = Mind.on && t.mp !== undefined ? t.mp : t.old;
+  t.by = Mind.on && t.mp !== undefined ? 2 : 1;
   t.hook = t.an ? findHook(t.an, S.hookLen) : { start: 0, end: Math.min(S.hookLen, 30) };
   render(t, x);
   playRange(t, t.hook.start, t.hook.end - t.hook.start, 'hook');
@@ -1131,26 +1271,30 @@ function vote(liked) {
   if (!current || busy) return;
   busy = true;
   const t = current;
+  const thought = Mind.vote(t, liked, [...ready.values()]);
   learn(featuresOf(t), liked);
   S.seen[t.id] = 1;
   if (t.audio) S.feat[t.id] = AX.map((k) => Math.round(t.audio[k] * 1000) / 1000);
-  S.history.push({ id: t.id, title: t.title, artist: t.artist, akey: t.akey, dkey: t.dkey, family: t.family, genre: t.genre, year: t.year, art: t.art, url: t.url, liked, p: Math.round(t.p * 1000) / 1000, cb: !!t.curveball, ts: Date.now() });
+  if (t.an && t.an.timbre && t.an.timbre.length) S.tim[t.id] = t.an.timbre;
+  S.history.push({ id: t.id, title: t.title, artist: t.artist, akey: t.akey, dkey: t.dkey, family: t.family, genre: t.genre, year: t.year, art: t.art, url: t.url, liked, p: Math.round(t.p * 1000) / 1000, o: Math.round(t.old * 1000) / 1000, by: t.by, cb: !!t.curveball, ts: Date.now() });
   save();
   const called = (t.p >= 0.5) === liked;
   streak = called ? streak + 1 : 0;
   verdict(liked, called, t);
   if (liked) expandArtist(t);
-  if (S.history.length >= 6) { // auditions the updated model now expects you to toss make room for better ones
-    for (const r of [...ready.values()]) {
-      if (ready.size <= 1) break;
-      if (!r.curveball && predict(featuresOf(r)) < 0.3) { ready.delete(r.id); r.dropped = true; r.bytes = null; }
-    }
-  }
+  const rethink = () => { // auditions the brain now expects you to toss make room for better ones
+    if (S.history.length < 6 && !Mind.on) return;
+    const odds = (r) => (Mind.on && r.mp !== undefined ? r.mp : predict(featuresOf(r)));
+    const line = [...ready.values()].filter((r) => !r.curveball).sort((a, b) => odds(b) - odds(a));
+    const early = S.history.length < 25; // while it's learning fast, older auditions go stale fast
+    line.forEach((r, i) => { if (ready.size > 1 && (odds(r) < 0.3 || (early && i > 1))) { ready.delete(r.id); r.bytes = null; r.an = null; if (odds(r) < 0.3) r.dropped = true; } });
+  };
+  if (++sinceScout >= 2) setTimeout(sendScouts, 900);
   updateStats();
   if ($('sheet').classList.contains('open')) renderSheet();
   stopAudio(0.3);
   setButtons(false);
-  flyOut(liked).then(() => { t.bytes = null; t.buf = null; current = null; busy = false; advance(); });
+  Promise.all([flyOut(liked), Promise.race([thought, sleep(1500)])]).then(() => { rethink(); t.bytes = null; t.buf = null; current = null; busy = false; advance(); });
 }
 
 /* ======================================================================
@@ -1168,6 +1312,7 @@ function decadeLabel(d) { const y = parseInt(d, 10); return y >= 2000 ? `${y}s` 
 function explain(t, x) {
   const n = S.history.length;
   if (t.curveball) return { lead: 'Curveball', chips: [`you haven't heard much ${familyLabel(t.family)}`] };
+  if (t.by === 2 && t.why && Mind.known() >= 3) return explainMind(t);
   if (n < 3) return { lead: 'Warm-up', chips: [S.vibes.includes(t.family) ? `you picked ${familyLabel(t.family)}` : 'sampling the crates'] };
   const parts = [];
   for (const k in x) {
@@ -1194,6 +1339,16 @@ function explain(t, x) {
   if (like) chips.push(`sounds like “${like.title}”`);
   if (!chips.length) return { lead: 'Hunch', chips: ['testing a hunch'] };
   return { lead: 'Picked for', chips: chips.slice(0, 4) };
+}
+function explainMind(t) {
+  const y = t.why, chips = [], big = 0.22;
+  if (y.like && !(y.artist > big)) chips.push(`${y.like.seed ? 'you love' : 'you kept'} ${primaryArtist(y.like.artist)}`);
+  if (y.artist > big) chips.push(`more ${primaryArtist(t.artist)}`);
+  if (y.sound > big) { const k = nearestKeeper(t); chips.push(k ? `sounds like “${k.title}”` : 'your kind of sound'); }
+  if (y.genre > big && t.genre) chips.push(t.genre);
+  if (y.era > big && t.year) chips.push(decadeLabel(decadeOf(t.year)));
+  if (!chips.length) return { lead: 'Hunch', chips: ['testing a hunch'] };
+  return { lead: t.src === 'scout' ? 'Scouted for' : 'Picked for', chips: chips.slice(0, 3) };
 }
 function nearestKeeper(t) {
   if (!t.audio) return null;
@@ -1605,6 +1760,12 @@ function renderSheet() {
   }
   html += `<div class="sec"><h3>Is it learning?</h3>${curveSVG()}${note}</div>`;
 
+  html += duelHTML() + leaningHTML();
+
+  // artists you love
+  html += `<div class="sec"><h3>Artists you love</h3><p>Name a few and the brain starts from there.</p>${lovesHTML('Sheet')}</div>`;
+  if (Mind.mapped) html += '<div class="sec"><h3>On its radar</h3><p>Artists you haven’t rated here that it thinks you’d keep.</p><div class="radar" id="radar"><span class="chip">looking…</span></div></div>';
+
   // sound profile
   let ax = '';
   for (const [k, label, words] of AXES) {
@@ -1639,6 +1800,8 @@ function renderSheet() {
     <div class="field"><label for="region">Store region</label><select id="region">${REGIONS.map(([c, nm]) => `<option value="${c}"${c === S.country ? ' selected' : ''}>${nm}</option>`).join('')}</select></div>
     <button class="danger" id="resetBtn">Forget my taste</button></div>`;
   $('sheetBody').innerHTML = html;
+  wireLoves('Sheet');
+  fillRadar();
 
   $('segLen').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1658,6 +1821,47 @@ function renderSheet() {
     LS.del(KEY);
     location.reload();
   };
+}
+/* the two brains on your own votes: each guess was made before the vote was known */
+function duel() {
+  const h = S.history, r = Mind.replay; if (!Mind.mapped || !r) return null;
+  const at = r.end - r.p.length; let n = 0, a = 0, b = 0;
+  h.forEach((e, i) => {
+    const was = e.by === 2 ? e.o : e.p, now = e.by === 2 ? e.p : r.p[i - at];
+    if (was === undefined || now === undefined) return;
+    n++; if ((was >= 0.5) === e.liked) a++; if ((now >= 0.5) === e.liked) b++;
+  });
+  return n >= 10 ? { n, was: Math.round((100 * a) / n), now: Math.round((100 * b) / n) } : null;
+}
+function duelHTML() {
+  const d = duel();
+  if (!d) return Mind.mapped ? '<div class="sec"><h3>Old brain, new brain</h3><p>After 10 votes you’ll see how often each one called you right.</p></div>' : '';
+  const bar = (l, v, on) => `<div class="row"><span class="lbl">${l}</span><span class="track duel"><span class="bar" style="width:${v}%;${on ? '' : 'background:rgba(246,240,230,.4)'}"></span></span><span class="meta">${v}%</span></div>`;
+  return `<div class="sec"><h3>Old brain, new brain</h3><p>Both guessed each of your ${d.n} votes without seeing it first. This is how often they were right.</p><div class="rows">${bar('Old brain', d.was)}${bar('New brain', d.now, 1)}</div></div>`;
+}
+function leaningHTML() {
+  const l = Mind.leaning; if (!l || !Mind.mapped || S.history.length < 10) return '';
+  const nm = [['who', 'Who it’s by'], ['sound', 'How it sounds'], ['genre', 'Genre'], ['era', 'Era']].sort((a, b) => l[b[0]] - l[a[0]]);
+  return `<div class="sec"><h3>What drives your votes</h3><div class="rows">${nm.map(([k, t]) => `<div class="row"><span class="lbl">${t}</span><span class="track duel"><span class="bar" style="width:${Math.round(l[k] * 100)}%"></span></span><span class="meta">${Math.round(l[k] * 100)}%</span></div>`).join('')}</div></div>`;
+}
+async function fillRadar() {
+  const el = $('radar'); if (!el) return;
+  let r = []; try { r = await Mind.call('scouts', { count: 10, skip: [], minPop: 95 }); } catch {}
+  if (el.isConnected) el.innerHTML = r.length ? r.map((a) => `<span class="chip">${esc(a.name)}</span>`).join('') : '<span class="chip">keep a song or two first</span>';
+}
+const lovesHTML = (id) => `<div class="loves"><div class="loves-on" id="lovesOn${id}"></div><input id="lovesIn${id}" type="text" placeholder="Type an artist" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Add an artist you love"><div class="loves-hit" id="lovesHit${id}"></div></div>`;
+function wireLoves(id) {
+  const on = $('lovesOn' + id), inp = $('lovesIn' + id), hit = $('lovesHit' + id); if (!inp) return;
+  const show = () => { on.innerHTML = S.loves.map((n, i) => `<button class="vibe" aria-pressed="true" data-i="${i}" aria-label="Remove ${esc(n)}">${esc(n)} ×</button>`).join(''); };
+  const changed = async () => { save(); show(); try { await Mind.refit(); for (const t of ready.values()) await Mind.rate([t], true); sinceScout = 9; if (started) sendScouts(); } catch {} };
+  const add = (n) => { n = n.trim(); if (!n || S.loves.length >= 20 || S.loves.some((x) => x.toLowerCase() === n.toLowerCase())) { inp.value = ''; hit.innerHTML = ''; return; } S.loves.push(n); inp.value = ''; hit.innerHTML = ''; changed(); };
+  let tick = 0;
+  const look = async () => { const me = ++tick, q = inp.value; let r = []; try { r = await Mind.call('search', { q }); } catch {} if (me !== tick || inp.value !== q) return r; hit.innerHTML = r.length ? r.map((a) => `<button class="vibe" data-n="${esc(a.name)}">${esc(a.name)}</button>`).join('') : q.trim().length > 2 && Mind.mapped ? '<span class="none">Not on the map. Check the spelling?</span>' : ''; return r; };
+  inp.oninput = look;
+  inp.onkeydown = async (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const r = await look(); if (r && r[0]) add(r[0].name); };
+  hit.onclick = (e) => { const b = e.target.closest('button'); if (b) { add(b.dataset.n); inp.focus(); } };
+  on.onclick = (e) => { const b = e.target.closest('button'); if (b) { S.loves.splice(+b.dataset.i, 1); changed(); } };
+  show();
 }
 function openSheet() { renderSheet(); const s = $('sheet'); s.classList.add('open'); s.inert = false; $('scrim').classList.add('open'); $('sheetClose').focus(); }
 function closeSheet() { const s = $('sheet'); s.classList.remove('open'); s.inert = true; $('scrim').classList.remove('open'); }
@@ -1713,12 +1917,20 @@ if ('mediaSession' in navigator) {
 }
 
 /* intro */
+$('lovesBox').innerHTML = lovesHTML('Intro'); wireLoves('Intro');
+Mind.onmap = () => { // show what the new brain makes of the votes already here
+  const d = duel(), el = $('newBrain');
+  if (d && el && !S.history.some((e) => e.by === 2)) el.innerHTML = `New brain installed. It replayed ${d.n} of your votes without peeking and called <b>${d.now}%</b> right. The old one called ${d.was}%.`;
+  if (el) el.hidden = !el.innerHTML;
+  if ($('sheet').classList.contains('open')) renderSheet();
+  if (started) { if (sinceScout >= 2) sendScouts(); refill(); }
+};
 const vibesEl = $('vibes');
 vibesEl.innerHTML = Object.entries(FAM).map(([k, f]) => `<button class="vibe" data-f="${k}" aria-pressed="${S.vibes.includes(k)}">${esc(f.label)}</button>`).join('');
 vibesEl.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); };
 if (S.history.length) {
   const last = S.history.slice(-10), hit = Math.round((100 * last.filter((e) => (e.p >= 0.5) === e.liked).length) / last.length);
-  $('welcome').innerHTML = `<div class="welcome">Welcome back. <b>${S.history.length} songs</b> rated, ${S.history.filter((e) => e.liked).length} kept, and it called your last ${last.length} right <b>${hit}%</b> of the time.</div>`;
+  $('welcome').innerHTML = `<div class="welcome">Welcome back. <b>${S.history.length} songs</b> rated, ${S.history.filter((e) => e.liked).length} kept, and it called your last ${last.length} right <b>${hit}%</b> of the time.<div id="newBrain" class="nb" hidden></div></div>`;
   $('vibeBox').hidden = true;
   $('startTxt').textContent = 'Keep going';
   $('freshBtn').hidden = false;
@@ -1727,7 +1939,7 @@ $('freshBtn').onclick = () => { LS.del(KEY); location.reload(); };
 function start(full) {
   ensureCtx();                      // must happen inside the tap for iOS/Chrome autoplay rules
   A.ctx.resume().catch(() => {});
-  if (!S.history.length) { S.vibes = [...vibesEl.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.f); save(); }
+  if (!S.history.length) { S.vibes = [...vibesEl.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.f); save(); if (S.vibes.length) Mind.booted.then(() => Mind.on && Mind.refit()).catch(() => {}); }
   started = true;
   if (full) enterImm();             // full screen also needs the tap
   $('intro').classList.add('gone');
@@ -1735,6 +1947,7 @@ function start(full) {
   updateStats();
   waiting = true; updateDigging();
   runLoader();
+  Mind.booted.then(() => setTimeout(sendScouts, 400));
 }
 $('startBtn').onclick = () => start(false);
 $('fsStartBtn').onclick = () => start(true);
